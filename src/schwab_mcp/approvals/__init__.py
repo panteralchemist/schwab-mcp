@@ -6,16 +6,10 @@ from schwab_mcp.approvals.base import (
     ApprovalRequest,
     NoOpApprovalManager,
 )
-from schwab_mcp.approvals.discord import (
-    DiscordApprovalManager,
-    DiscordApprovalSettings,
-)
 
 __all__ = [
     "ApprovalDecision",
     "ApprovalManager",
     "ApprovalRequest",
     "NoOpApprovalManager",
-    "DiscordApprovalManager",
-    "DiscordApprovalSettings",
 ]

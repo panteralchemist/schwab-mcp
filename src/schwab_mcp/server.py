@@ -59,6 +59,16 @@ class SchwabMCPServer:
         enable_technical_tools: bool = True,
         use_json: bool = False,
     ) -> None:
+        # Read-only fork hard guarantee. Upstream's tools/orders.py:register
+        # only registers write tools when allow_write=True; this assertion
+        # ensures a future refactor or merge cannot silently flip that.
+        # If you genuinely want write tools, this is the wrong fork.
+        if allow_write:
+            raise AssertionError(
+                "schwab-mcp readonly-fork: allow_write=True is not permitted. "
+                "Write tools are intentionally disabled. See README."
+            )
+
         result_transform: Callable[[Any], Any] | None = None
         if not use_json:
             try:

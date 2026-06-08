@@ -2,6 +2,7 @@ import asyncio
 import logging
 from typing import cast
 
+import pytest
 from schwab.client import AsyncClient
 from schwab_mcp.context import SchwabServerContext
 from schwab_mcp.server import SchwabMCPServer
@@ -76,7 +77,7 @@ def test_server_logs_errors_when_closing_client(caplog) -> None:
         "schwab-mcp",
         client,
         approval_manager=approval_manager,
-        allow_write=True,
+        allow_write=False,
     )
 
     lifespan_factory = server._server.settings.lifespan
@@ -93,3 +94,17 @@ def test_server_logs_errors_when_closing_client(caplog) -> None:
     assert "Failed to close Schwab async client session during shutdown." in caplog.text
     assert approval_manager.started is True
     assert approval_manager.stopped is True
+
+
+def test_server_refuses_write_mode() -> None:
+    """schwab-mcp readonly-fork: allow_write=True must raise immediately."""
+    dummy_client = DummyAsyncClient()
+    client = cast(AsyncClient, dummy_client)
+    approval_manager = DummyApprovalManager()
+    with pytest.raises(AssertionError, match="readonly-fork"):
+        SchwabMCPServer(
+            "schwab-mcp",
+            client,
+            approval_manager=approval_manager,
+            allow_write=True,
+        )

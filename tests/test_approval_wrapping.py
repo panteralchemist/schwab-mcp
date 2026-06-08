@@ -11,8 +11,6 @@ from schwab_mcp.approvals import (
     ApprovalDecision,
     ApprovalManager,
     ApprovalRequest,
-    DiscordApprovalManager,
-    DiscordApprovalSettings,
 )
 from schwab_mcp.context import SchwabContext, SchwabServerContext
 from schwab_mcp.tools import _registration
@@ -167,13 +165,3 @@ def test_progress_notifications_emitted_when_supported() -> None:
     assert [entry["progress"] for entry in session.progress] == [0, 1]
     assert session.progress[0]["message"].startswith("Waiting for reviewer approval")
     assert session.progress[1]["message"].startswith("Reviewer approved")
-
-
-def test_discord_manager_requires_approvers() -> None:
-    settings = DiscordApprovalSettings(
-        token="token",
-        channel_id=123,
-        approver_ids=frozenset(),
-    )
-    with pytest.raises(ValueError):
-        DiscordApprovalManager(settings)

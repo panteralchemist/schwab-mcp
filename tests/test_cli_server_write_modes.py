@@ -4,12 +4,7 @@ from click.testing import CliRunner
 from typing import Any
 
 from schwab_mcp import cli
-from schwab_mcp.approvals import (
-    ApprovalDecision,
-    ApprovalManager,
-    ApprovalRequest,
-    NoOpApprovalManager,
-)
+from schwab_mcp.approvals import NoOpApprovalManager
 
 
 class FakeAsyncClient:
@@ -18,26 +13,6 @@ class FakeAsyncClient:
 
     async def close_async_session(self) -> None:
         return None
-
-
-class DummyDiscordApprovalManager(ApprovalManager):
-    def __init__(self, settings) -> None:
-        self.settings = settings
-
-    async def require(self, request: ApprovalRequest) -> ApprovalDecision:  # noqa: ARG002
-        return ApprovalDecision.APPROVED
-
-    async def start(self) -> None:
-        return None
-
-    async def stop(self) -> None:
-        return None
-
-    @staticmethod
-    def authorized_user_ids(users):
-        if not users:
-            return frozenset()
-        return frozenset(int(value) for value in users)
 
 
 def _patch_common(monkeypatch, captured: dict[str, Any]) -> None:
@@ -79,7 +54,8 @@ def _patch_common(monkeypatch, captured: dict[str, Any]) -> None:
     )
 
 
-def test_server_defaults_to_read_only(monkeypatch):
+def test_server_is_always_read_only(monkeypatch):
+    """schwab-mcp readonly-fork: allow_write must always be False."""
     captured: dict[str, Any] = {}
     _patch_common(monkeypatch, captured)
 
@@ -103,7 +79,8 @@ def test_server_defaults_to_read_only(monkeypatch):
     assert captured["use_json"] is False
 
 
-def test_server_enables_write_mode_when_flag_set(monkeypatch):
+def test_server_rejects_jesus_take_the_wheel_flag(monkeypatch):
+    """The bypass flag was deleted; passing it must fail at the CLI parse level."""
     captured: dict[str, Any] = {}
     _patch_common(monkeypatch, captured)
 
@@ -118,20 +95,18 @@ def test_server_enables_write_mode_when_flag_set(monkeypatch):
             "secret",
             "--jesus-take-the-wheel",
         ],
-        catch_exceptions=False,
     )
 
-    assert result.exit_code == 0
-    assert captured["allow_write"] is True
-    assert isinstance(captured["approval_manager"], NoOpApprovalManager)
-    assert captured["easy_client_kwargs"]["max_token_age"] == cli.TOKEN_MAX_AGE_SECONDS
-    assert captured["use_json"] is False
+    # Click exits non-zero on unknown options; allow_write should never have been set.
+    assert result.exit_code != 0
+    assert "no such option" in result.output.lower() or "unrecognized" in result.output.lower()
+    assert "allow_write" not in captured
 
 
-def test_server_enables_write_mode_with_discord(monkeypatch):
+def test_server_rejects_discord_flags(monkeypatch):
+    """Discord flags were deleted; passing them must fail at the CLI parse level."""
     captured: dict[str, Any] = {}
     _patch_common(monkeypatch, captured)
-    monkeypatch.setattr(cli, "DiscordApprovalManager", DummyDiscordApprovalManager)
 
     runner = CliRunner()
     result = runner.invoke(
@@ -149,14 +124,11 @@ def test_server_enables_write_mode_with_discord(monkeypatch):
             "--discord-approver",
             "456",
         ],
-        catch_exceptions=False,
     )
 
-    assert result.exit_code == 0
-    assert captured["allow_write"] is True
-    assert isinstance(captured["approval_manager"], DummyDiscordApprovalManager)
-    assert captured["easy_client_kwargs"]["max_token_age"] == cli.TOKEN_MAX_AGE_SECONDS
-    assert captured["use_json"] is False
+    assert result.exit_code != 0
+    assert "no such option" in result.output.lower() or "unrecognized" in result.output.lower()
+    assert "allow_write" not in captured
 
 
 def test_server_json_flag_enables_json_output(monkeypatch):
